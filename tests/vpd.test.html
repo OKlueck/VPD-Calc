@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>VPD-Calc — Tests</title>
+  <style>
+    body { font-family: monospace; margin: 2rem; }
+    .pass { color: green; }
+    .fail { color: red; font-weight: bold; }
+    summary { cursor: pointer; padding: 0.25rem 0; }
+    #summary { font-size: 1.2rem; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>VPD-Calc Unit Tests</h1>
+  <div id="summary"></div>
+  <div id="results"></div>
+
+  <script type="module">
+    import {
+      saturationVaporPressure,
+      actualVaporPressure,
+      calculateVPD,
+      calculateLeafVPD,
+      getVPDZone,
+    } from "../js/vpd.js";
+
+    const results = [];
+
+    function assert(name, actual, expected, tolerance = 0.01) {
+      const pass = Math.abs(actual - expected) <= tolerance;
+      results.push({ name, actual, expected, pass });
+    }
+
+    function assertZone(name, vpd, expectedId) {
+      const zone = getVPDZone(vpd);
+      const pass = zone.id === expectedId;
+      results.push({ name, actual: zone.id, expected: expectedId, pass });
+    }
+
+    // --- SVP Tests ---
+    // Reference: Tetens at 20°C ≈ 2.338 kPa
+    assert("SVP bei 20°C", saturationVaporPressure(20), 2.338, 0.01);
+    // Reference: Tetens at 25°C ≈ 3.167 kPa
+    assert("SVP bei 25°C", saturationVaporPressure(25), 3.167, 0.01);
+    // Reference: Tetens at 0°C ≈ 0.6108 kPa
+    assert("SVP bei 0°C", saturationVaporPressure(0), 0.6108, 0.001);
+    // Reference: Tetens at 30°C ≈ 4.243 kPa
+    assert("SVP bei 30°C", saturationVaporPressure(30), 4.243, 0.01);
+    // Negative temperature
+    assert("SVP bei -10°C", saturationVaporPressure(-10), 0.2597, 0.01);
+
+    // --- AVP Tests ---
+    assert("AVP bei SVP=2.338, RH=50%", actualVaporPressure(2.338, 50), 1.169, 0.001);
+    assert("AVP bei SVP=2.338, RH=0%", actualVaporPressure(2.338, 0), 0, 0.001);
+    assert("AVP bei SVP=2.338, RH=100%", actualVaporPressure(2.338, 100), 2.338, 0.001);
+
+    // --- VPD Tests ---
+    // At 25°C, 50% RH: SVP ≈ 3.167, AVP ≈ 1.584, VPD ≈ 1.58
+    assert("VPD bei 25°C / 50% RH", calculateVPD(25, 50), 1.58, 0.02);
+    // At 20°C, 60% RH: SVP ≈ 2.338, AVP ≈ 1.403, VPD ≈ 0.94
+    assert("VPD bei 20°C / 60% RH", calculateVPD(20, 60), 0.94, 0.02);
+    // At 20°C, 100% RH: VPD = 0
+    assert("VPD bei 20°C / 100% RH", calculateVPD(20, 100), 0, 0.01);
+    // At 20°C, 0% RH: VPD = SVP ≈ 2.34
+    assert("VPD bei 20°C / 0% RH", calculateVPD(20, 0), 2.34, 0.02);
+    // At 30°C, 80% RH
+    assert("VPD bei 30°C / 80% RH", calculateVPD(30, 80), 0.85, 0.02);
+
+    // --- Leaf VPD Tests ---
+    // Leaf temp typically 1-2°C below air temp
+    // Air 25°C, Leaf 23°C, RH 60%: SVP_leaf ≈ 2.809, SVP_air ≈ 3.167, AVP ≈ 1.900, LeafVPD ≈ 0.91
+    assert("Leaf-VPD bei 25°C Luft / 23°C Blatt / 60% RH", calculateLeafVPD(25, 23, 60), 0.91, 0.05);
+    // Leaf = Air → should equal normal VPD
+    assert("Leaf-VPD = VPD wenn Blatt=Luft", calculateLeafVPD(25, 25, 50), calculateVPD(25, 50), 0.01);
+
+    // --- Zone Tests ---
+    assertZone("Zone: 0.2 kPa → danger-low", 0.2, "danger-low");
+    assertZone("Zone: 0.39 kPa → danger-low", 0.39, "danger-low");
+    assertZone("Zone: 0.4 kPa → early-veg", 0.4, "early-veg");
+    assertZone("Zone: 0.6 kPa → early-veg", 0.6, "early-veg");
+    assertZone("Zone: 0.8 kPa → late-veg", 0.8, "late-veg");
+    assertZone("Zone: 1.0 kPa → late-veg", 1.0, "late-veg");
+    assertZone("Zone: 1.2 kPa → mid-flower", 1.2, "mid-flower");
+    assertZone("Zone: 1.5 kPa → mid-flower", 1.5, "mid-flower");
+    assertZone("Zone: 1.6 kPa → danger-high", 1.6, "danger-high");
+    assertZone("Zone: 2.0 kPa → danger-high", 2.0, "danger-high");
+
+    // Edge cases
+    assertZone("Zone: 0 kPa → danger-low", 0, "danger-low");
+    assertZone("Zone: negativer VPD → danger-low", -0.1, "danger-low");
+
+    // --- Render Results ---
+    const passed = results.filter((r) => r.pass).length;
+    const failed = results.filter((r) => !r.pass).length;
+
+    document.getElementById("summary").innerHTML = `
+      <span class="${failed === 0 ? "pass" : "fail"}">
+        ${passed}/${results.length} Tests bestanden${failed > 0 ? ` — ${failed} fehlgeschlagen` : ""}
+      </span>
+    `;
+
+    const html = results
+      .map(
+        (r) => `
+      <div class="${r.pass ? "pass" : "fail"}">
+        ${r.pass ? "✓" : "✗"} ${r.name}
+        ${r.pass ? "" : ` — Erwartet: ${r.expected}, Erhalten: ${r.actual}`}
+      </div>
+    `
+      )
+      .join("");
+
+    document.getElementById("results").innerHTML = html;
+
+    // Console output for CI
+    if (failed > 0) {
+      console.error(`${failed} Test(s) fehlgeschlagen!`);
+      results.filter((r) => !r.pass).forEach((r) => console.error(`  ✗ ${r.name}: expected ${r.expected}, got ${r.actual}`));
+    } else {
+      console.log(`Alle ${passed} Tests bestanden.`);
+    }
+  </script>
+</body>
+</html>
