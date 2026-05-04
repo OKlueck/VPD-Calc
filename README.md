@@ -33,7 +33,7 @@ The goal was to validate whether Spec-Kit can keep an AI-assisted project cohere
 
 ## Project Status
 
-**Abgeschlossen.** Alle Features implementiert, getestet und als v1.0.0 released. Die Android-App ist als APK im [Releases-Bereich](https://github.com/OKlueck/VPD-Calc/releases) verfügbar.
+**Complete.** All features implemented, tested, and shipped as v1.0.0. The Android APK is available in the [Releases](https://github.com/OKlueck/VPD-Calc/releases) section.
 
 ## Core Principles (from the constitution)
 
