@@ -33,7 +33,7 @@ The goal was to validate whether Spec-Kit can keep an AI-assisted project cohere
 
 ## Project Status
 
-Early stage — constitution ratified, spec-driven structure in place. Implementation is next.
+**Abgeschlossen.** Alle Features implementiert, getestet und als v1.0.0 released. Die Android-App ist als APK im [Releases-Bereich](https://github.com/OKlueck/VPD-Calc/releases) verfügbar.
 
 ## Core Principles (from the constitution)
 
